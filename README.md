@@ -1,48 +1,79 @@
-# Renfe Train Search Bootstrap
+# Automated Renfe Trip Collector
 
-TypeScript script (designed to run with [Bun](https://bun.sh/)) that reproduces the first steps of a manual ticket search on venta.renfe.com using plain HTTP requests:
+TypeScript tooling (built for [Bun](https://bun.sh/)) that performs end-to-end trip searches against `venta.renfe.com` and stores the returned offers as structured JSON snapshots. The collector:
 
-1. Download the public station catalogue and resolve textual station names to their Renfe codes.
-2. Bootstrap a session against `buscarTren.do`, handling the cookies that Renfe expects for subsequent requests.
-3. Submit the search form for a Cádiz → Granada one–way trip scheduled for "tomorrow" (relative to execution time) and download the resulting HTML payload for further processing.
-4. Attempt to call the public `vhi_priceCalendar` REST endpoint to obtain price summaries (Renfe replies with an error for this particular origin/destination pair, but the request structure is in place).
-
-The raw HTML response and the embedded `digitalData` JSON payload are written to the `output/` directory to ease manual inspection or the next automation steps (e.g. crafting DWR calls).
+1. Downloads the public station catalogue and resolves human-readable station names to Renfe codes.
+2. Replays the browser flow (`buscarTren.do` → `buscarTrenEnlaces.do`) maintaining the cookie jar Renfe expects.
+3. Invokes the DWR endpoint `trainEnlacesManager.getTrainsList` to retrieve detailed trains, fares and availability.
+4. (Best-effort) calls the `vhi_priceCalendar` REST service to capture aggregate pricing metadata.
+5. Writes the normalised result to `data/<origin>-<destination>/<YYYY-MM-DD>/<timestamp>.json` for downstream processing.
 
 ## Prerequisites
 
-- Bun ≥ 1.1 installed and available on the PATH.
+- Bun ≥ 1.1 available on your PATH.
+- No additional npm dependencies are required; everything relies on the Bun runtime.
 
-_No external npm dependencies are required._
-
-## Running the script
+## Quick start
 
 ```bash
-cd ~/Desktop/renfe-simple-request
-bun run src/renfe.ts
+# Collect Cádiz → Granada offers for a single day
+bun run src/index.ts \
+  --origin "Cádiz" \
+  --destination "Granada" \
+  --start-date 2025-11-07 \
+  --end-date 2025-11-07
+
+# Inspect generated snapshot (path printed at the end of the run)
+cat data/cadiz-granada/2025-11-07/*.json
 ```
 
-During execution the script logs the major steps and saves:
+### CLI options
 
-- `output/buscarTren_<yyyy-mm-dd>.html` – HTML returned by `buscarTren.do` with all hidden fields and templates Renfe uses in the SPA phase.
-- `output/digitalData_<yyyy-mm-dd>.json` – Adobe Launch / digitalData payload embedded in the page (useful to confirm the search parameters Renfe recognised).
+All flags have environment variable counterparts (`RENFE_*`). Key options:
 
-## Customising the run
+| Flag | Description |
+| --- | --- |
+| `--origin`, `--destination` | Station names (diacritics supported). |
+| `--start-date`, `--end-date` | Inclusive range in `YYYY-MM-DD`. Omit `--end-date` to collect a single day or use `RENFE_DAYS` to specify a window length. |
+| `--output-dir` | Destination directory for snapshots (default `data`). |
+| `--max-retries`, `--retry-backoff-ms` | HTTP retry tuning. |
+| `--request-pacing-ms` | Optional delay between sequential Renfe calls to stay polite. |
+| Passenger counts | `RENFE_ADULTS`, `RENFE_CHILDREN`, `RENFE_BABIES` (defaults: 1/0/0). |
 
-The script currently targets Cádiz → Granada with one adult traveller. To adjust:
+Example with a 3-day window and custom pacing:
 
-- Change the `findStation("CADIZ", ...)` / `findStation("GRANADA", ...)` calls in `src/renfe.ts`.
-- Update the traveller counts in the `URLSearchParams` block (`adultos_`, `ninos_`, etc.).
+```bash
+RENFE_REQUEST_PACING_MS=750 \
+RENFE_DAYS=3 \
+bun run src/index.ts --origin "Madrid" --destination "Barcelona" --start-date 2025-12-01
+```
 
-## Known gaps / next steps
+## Data format
 
-- The result page loads train options via DWR calls (`trainEnlacesManager.getTrainsList`). Those calls are not yet implemented here. They can be crafted using the cookies gathered by this script together with the hidden filter fields stored in the HTML response.
-- The `vhi_priceCalendar` endpoint responds with error code `08` (“Origen-destino no disponible en calendario de precios”) for Cádiz → Granada. The request body is nevertheless logged and can be reused for routes supported by that service.
-- No automatic parsing of trains/tariffs is performed; the saved HTML should be processed in a follow-up step (e.g. with a DOM parser or by mimicking the DWR payloads).
+Each snapshot is a JSON document containing:
+
+- `generatedAt`, `runId`, `origin`, `destination`, `travelDate` metadata.
+- A normalised `offers[]` array with trip segments, fare options and status flags (fastest/cheapest, seat availability, incidents, etc.).
+- The raw DWR payload (for auditing) under `raw.dwr`.
+- Optional `metadata.priceCalendar` with the REST calendar response when available.
+
+## Testing
+
+Fixture-backed unit tests validate the DWR parser and the normalisation pipeline:
+
+```bash
+bun test
+```
+
+## Implementation notes
+
+- `src/http/` contains a minimal fetch wrapper with cookie management and DWR request serialization.
+- `src/services/stations.ts` handles station catalogue resolution.
+- `src/services/search.ts` orchestrates the Renfe flow and shapes the final snapshot.
+- Storage is abstracted behind `src/storage/` (current implementation writes to the local filesystem).
 
 ## Troubleshooting
 
-- If the script fails early, ensure Bun is updated and that outgoing HTTPS requests to `venta.renfe.com` are allowed from the host machine.
-- Renfe changes their front-end frequently; if the station catalogue structure changes, adjust the regex that extracts `estacionesEstatico` inside `fetchStations()`.
-
-Please review and extend `src/renfe.ts` if you need to automate additional steps (e.g. DWR calls, tariff selection, purchase confirmation).
+- Ensure outgoing HTTPS requests to `venta.renfe.com` are allowed from your environment.
+- Renfe occasionally tweaks their front-end. If station lookup breaks, adjust the regex inside `fetchStationCatalogue`.
+- The collector retries transient errors, but persistent `4xx` responses usually indicate route/date combinations not open for sale.

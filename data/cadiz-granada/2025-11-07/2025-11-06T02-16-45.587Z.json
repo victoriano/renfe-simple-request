@@ -1,0 +1,70 @@
+{
+  "generatedAt": "2025-11-06T02:16:45.587Z",
+  "runId": "cadiz-granada-2025-11-07-1762395405587",
+  "origin": {
+    "code": "0071,51405,51405",
+    "adminCode": "0071",
+    "name": "CADIZ",
+    "raw": {
+      "cdgoEstacion": "51405",
+      "cdgoAdmon": "0071",
+      "nmroPrioridad": 38,
+      "descEstacion": null,
+      "desgEstacion": "C�DIZ",
+      "cdgoUic": "51405",
+      "clave": "0071,51405,51405",
+      "desgEstacionPlano": "CADIZ"
+    }
+  },
+  "destination": {
+    "code": "0071,05000,05000",
+    "adminCode": "0071",
+    "name": "GRANADA",
+    "raw": {
+      "cdgoEstacion": "05000",
+      "cdgoAdmon": "0071",
+      "nmroPrioridad": 57,
+      "descEstacion": null,
+      "desgEstacion": "GRANADA",
+      "cdgoUic": "05000",
+      "clave": "0071,05000,05000",
+      "desgEstacionPlano": "GRANADA"
+    }
+  },
+  "travelDate": "2025-11-07",
+  "offers": [],
+  "metadata": {
+    "source": "renfe.com",
+    "passengers": {
+      "adults": 1,
+      "children": 0,
+      "babies": 0
+    },
+    "requestFilter": {
+      "atendo": false,
+      "sinEnlace": false,
+      "plazaH": false,
+      "tipoFranjaI": "",
+      "tipoFranjaV": "",
+      "horaFranjaIda": "",
+      "horaFranjaVuelta": "",
+      "fechaSalida": "07/11/2025",
+      "fechaVuelta": "",
+      "adultos": 1,
+      "ninos": 0,
+      "ninosMenores": 0,
+      "trayecto": "I",
+      "idaVuelta": false,
+      "conMascota": false,
+      "conBicicleta": false
+    },
+    "priceCalendarError": "HTTP 400 Bad Request for https://wsrestcorp.renfe.es/api/wsrviajeros/vhi_priceCalendar"
+  },
+  "raw": {
+    "dwr": {
+      "actEtiqOferta": null,
+      "activoCuposAbonosRec": null,
+      "listadoTrenes": null
+    }
+  }
+}
