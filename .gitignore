@@ -1,0 +1,23 @@
+# Output files
+output/
+
+# Cookies and sensitive data
+cookies.txt
+
+# Build artifacts
+*.js
+!tsconfig.json
+
+# Dependencies
+node_modules/
+
+# OS files
+.DS_Store
+*.swp
+*.swo
+*~
+
+# IDE
+.vscode/
+.idea/
+
